@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quang Hung IZ Management System</title>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    
+    <style>
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; }
+        #map { height: 100vh; width: 100%; }
+        
+        /* Search Box Styling */
+        .control-panel {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            z-index: 1000; background: white; padding: 15px; border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3); display: flex; gap: 10px;
+        }
+        
+        select, input, button { padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; }
+        button { background: #27ae60; color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { background: #219150; }
+
+        /* Map Legend */
+        .legend {
+            position: absolute; bottom: 30px; right: 20px;
+            background: white; padding: 15px; border-radius: 8px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.2); z-index: 1000;
+        }
+        .legend h4 { margin: 0 0 10px; font-size: 14px; border-bottom: 2px solid #eee; padding-bottom: 5px; }
+        .legend-item { display: flex; align-items: center; margin-bottom: 8px; font-size: 13px; }
+        .color-box { width: 20px; height: 12px; margin-right: 10px; border: 1px solid #333; }
+    </style>
+</head>
+<body>
+
+    <div class="control-panel">
+        <select id="layerSelect">
+            <option value="road">Road Network</option>
+            <option value="building">Buildings/Facilities</option>
+            <option value="bounds">Zone Boundaries</option>
+            <option value="garbadge">Waste Collection Points</option>
+            <option value="instruction-generated">System Data</option>
+        </select>
+        <input type="number" id="gidInput" placeholder="Enter GID...">
+        <button onclick="searchData()">Search & Zoom</button>
+    </div>
+
+    <div class="legend">
+        <h4>MAP LEGEND</h4>
+        <div class="legend-item"><div class="color-box" style="background: #e74c3c;"></div> Roads</div>
+        <div class="legend-item"><div class="color-box" style="background: #3498db;"></div> Buildings</div>
+        <div class="legend-item"><div class="color-box" style="background: #27ae60;"></div> Boundaries</div>
+        <div class="legend-item"><div class="color-box" style="background: #f1c40f;"></div> Waste Points</div>
+        <div class="legend-item"><div class="color-box" style="background: #8e44ad;"></div> System Data</div>
+    </div>
+
+    <div id="map"></div>
+
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+    <script>
+        // Initialize Map centered on Hung Yen
+        var map = L.map('map').setView([20.85, 106.02], 14);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+        var activeLayer;
+
+        function searchData() {
+            const gid = document.getElementById('gidInput').value;
+            const table = document.getElementById('layerSelect').value;
+
+            if(!gid) return alert("Please enter a GID!");
+
+            if(activeLayer) map.removeLayer(activeLayer);
+
+            // Connect to PHP backend
+            fetch(`search.php?gid=${gid}&table=${table}`)
+                .then(res => res.json())
+                .then(data => {
+                    if(data.error) return alert(data.error);
+
+                    activeLayer = L.geoJSON(data, {
+                        style: function(feature) {
+                            // Define styles for English labels
+                            switch(table) {
+                                case 'road': return { color: "#e74c3c", weight: 5 };
+                                case 'building': return { color: "#3498db", weight: 1, fillOpacity: 0.7 };
+                                case 'bounds': return { color: "#27ae60", weight: 2, dashArray: '5, 5', fill: false };
+                                case 'garbadge': return { color: "#f1c40f", weight: 10 };
+                                case 'instruction-generated': return { color: "#8e44ad", weight: 3 };
+                            }
+                        }
+                    }).addTo(map);
+
+                    // Auto-zoom to the found object
+                    const bounds = activeLayer.getBounds();
+                    map.fitBounds(bounds, { padding: [50, 50] });
+
+                    activeLayer.bindPopup(`<b>IZ Management</b><br>Layer: ${table}<br>GID: ${gid}`).openPopup();
+                })
+                .catch(err => {
+                    console.error("Connection Error:", err);
+                    alert("System error. Check if the server is running on http://localhost/");
+                });
+        }
+    </script>
+</body>
+</html>
