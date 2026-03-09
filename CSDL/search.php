@@ -2,9 +2,9 @@
 // 1. Database Configuration
 $host = "localhost";
 $port = "5432"; 
-$dbname = "Mapp"; 
+$dbname = "mydb"; 
 $user = "postgres";
-$password = "123456"; 
+$password = "thaibinh123"; 
 
 header('Content-Type: application/json');
 
